@@ -154,17 +154,19 @@
     if (lista.innerHTML.indexOf('Nenhum orçamento') !== -1) lista.innerHTML = '';
 
     var msg = 'ORCAMENTO AMPERESYS - Cliente: ' + cliente_nome + ' | Servico: ' + descricao + ' | Total: R$ ' + valor_total.toFixed(2);
-    var linkZap =  'https://wa.me'+ encodeURIComponent(msg);
+    var linkZap = 'https://wa.me' + encodeURIComponent(msg);
 
     var card = '<div class="item-lista"><strong>' + cliente_nome + ' - R$ ' + valor_total.toFixed(2) + '</strong><br><small>' + descricao + '</small><br><small style="color:#eab308;">Revisao: ' + proxima_revisao + '</small><br><a href="' + linkZap + '" class="btn-whats">Enviar no WhatsApp</a></div>';
     lista.innerHTML = card + lista.innerHTML;
-    localStorage.setItem('amp_orc_v2', lista.innerHTML);
+    localStorage.setItem('amp_orc_v3', lista.innerHTML);
 
     enviarNuvem('orcamento', { cliente_nome: cliente_nome, descricao: descricao, valor_total: valor_total, proxima_revisao: proxima_revisao });
 
     document.getElementById('orc-cliente').value = '';
     document.getElementById('orc-desc').value = '';
     document.getElementById('orc-valor').value = '';
+  }
+
   }
 
   function calcularEletrica() {
@@ -188,7 +190,7 @@
   }
 
   if (localStorage.getItem('amp_cli_v2')) document.getElementById('lista-clientes').innerHTML = localStorage.getItem('amp_cli_v2');
-  if (localStorage.getItem('amp_orc_v2')) document.getElementById('lista-orcamentos').innerHTML = localStorage.getItem('amp_orc_v2');
+  if (localStorage.getItem('amp_orc_v3')) document.getElementById('lista-orcamentos').innerHTML = localStorage.getItem('amp_orc_v3');
 </script>
 
 </body>
