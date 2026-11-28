@@ -121,8 +121,9 @@
     }).catch(function(e) {});
   }
 
-  function abrirZap(texto) {
-    window.location.href = 'https://whatsapp.com' + encodeURIComponent(texto);
+      navigator.clipboard.writeText(texto);
+    alert('Orcamento copiado! Agora e so abrir o WhatsApp e colar.');
+  
   }
 
   function salvarCliente() {
