@@ -35,9 +35,9 @@
   </header>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="mudarAba('orcamentos', this)">Orçamentos</button>
-    <button class="tab-btn" onclick="mudarAba('clientes', this)">Clientes</button>
-    <button class="tab-btn" onclick="mudarAba('calculadora', this)">Calculadora</button>
+    <button type="button" class="tab-btn active" onclick="mudarAba('orcamentos', this)">Orçamentos</button>
+    <button type="button" class="tab-btn" onclick="mudarAba('clientes', this)">Clientes</button>
+    <button type="button" class="tab-btn" onclick="mudarAba('calculadora', this)">Calculadora</button>
   </div>
 
   <!-- ABA 1: ORÇAMENTOS -->
@@ -53,7 +53,7 @@
       <label>Valor Total (R$)</label>
       <input type="number" id="orc-valor" placeholder="Ex: 250.00" step="0.01">
       
-      <button class="action-btn" onclick="salvarOrcamento()">Salvar Orçamento & Agendar Revisão</button>
+      <button type="button" class="action-btn" onclick="salvarOrcamento()">Salvar Orçamento & Agendar Revisão</button>
     </div>
 
     <div class="card">
@@ -75,7 +75,7 @@
       <label>Endereço</label>
       <input type="text" id="cli-end" placeholder="Rua, número, bairro">
       
-      <button class="action-btn" onclick="salvarCliente()">Salvar Cliente</button>
+      <button type="button" class="action-btn" onclick="salvarCliente()">Salvar Cliente</button>
     </div>
 
     <div class="card">
@@ -97,7 +97,7 @@
         <option value="220" selected>220V (Monofásico / Bifásico)</option>
       </select>
       
-      <button class="action-btn" style="background:#eab308; color:#0f172a;" onclick="calcularEletrica()">Calcular Circuito</button>
+      <button type="button" class="action-btn" style="background:#eab308; color:#0f172a;" onclick="calcularEletrica()">Calcular Circuito</button>
       
       <div id="calc-resultado" class="resultado-box"></div>
     </div>
@@ -105,28 +105,32 @@
 </div>
 
 <script>
-  const SUPABASE_URL = 'https://poqxfqlmrmtuzosvtwaz.supabase.co';
+  const SUPABASE_URL = 'https://supabase.co';
   const SUPABASE_KEY = 'sb_publishable_FgDF2395X27fAcpIAtWOKQ_NaeTDIWx';
 
-  // Carrega dados instantaneamente da memória do aparelho
-  let clientes = JSON.parse(localStorage.getItem('amperesys_clientes')) || [];
-  let orcamentos = JSON.parse(localStorage.getItem('amperesys_orcamentos')) || [];
+  let clientes = JSON.parse(localStorage.getItem('amperesys_clientes') || '[]');
+  let orcamentos = JSON.parse(localStorage.getItem('amperesys_orcamentos') || '[]');
 
   function mudarAba(nomeAba, botao) {
-    document.querySelectorAll('.aba').forEach(el => el.classList.add('hidden'));
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    const abas = document.querySelectorAll('.aba');
+    for (let i = 0; i < abas.length; i++) {
+      abas.item(i).classList.add('hidden');
+    }
+    const botoes = document.querySelectorAll('.tab-btn');
+    for (let i = 0; i < botoes.length; i++) {
+      botoes.item(i).classList.remove('active');
+    }
     document.getElementById('aba-' + nomeAba).classList.remove('hidden');
     botao.classList.add('active');
   }
 
-  // Envia para o Supabase em segundo plano sem travar a tela
   async function enviarParaNuvem(tabela, dados) {
     try {
-      await fetch(`${SUPABASE_URL}/rest/v1/${tabela}`, {
+      await fetch(SUPABASE_URL + '/rest/v1/' + tabela, {
         method: 'POST',
         headers: {
           'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
           'Content-Type': 'application/json',
           'Prefer': 'return=minimal'
         },
@@ -143,11 +147,11 @@
     const endereco = document.getElementById('cli-end').value;
     if (!nome) return alert('Digite o nome do cliente!');
 
-    const novoCliente = { id: Date.now(), nome, whatsapp, endereco };
+    const novoCliente = { id: Date.now(), nome: nome, whatsapp: whatsapp, endereco: endereco };
     clientes.unshift(novoCliente);
     localStorage.setItem('amperesys_clientes', JSON.stringify(clientes));
     
-    enviarParaNuvem('clientes', { nome, whatsapp, endereco });
+    enviarParaNuvem('clientes', { nome: nome, whatsapp: whatsapp, endereco: endereco });
 
     document.getElementById('cli-nome').value = '';
     document.getElementById('cli-whats').value = '';
@@ -156,7 +160,7 @@
   }
 
   function excluirCliente(id) {
-    clientes = clientes.filter(c => c.id !== id);
+    clientes = clientes.filter(function(c) { return c.id !== id; });
     localStorage.setItem('amperesys_clientes', JSON.stringify(clientes));
     renderizarClientes();
   }
@@ -167,14 +171,18 @@
       lista.innerHTML = '<small style="color:#94a3b8;">Nenhum cliente cadastrado ainda.</small>';
       return;
     }
-    lista.innerHTML = clientes.map(c => `
-      <div class="item-lista">
-        <button class="btn-del" onclick="excluirCliente(${c.id})">X</button>
-        <strong>${c.nome}</strong><br>
-        <small>📍 ${c.endereco || 'Sem endereço'}</small><br>
-        <a href="https://wa.me{(c.whatsapp || '').replace(/\D/g,'')}" target="_blank" class="btn-whats">💬 Chamar no WhatsApp</a>
-      </div>
-    `).join('');
+    let html = '';
+    for (let i = 0; i < clientes.length; i++) {
+      const c = clientes.item ? clientes.item(i) : clientes.slice(i, i + 1).pop();
+      const zap = (c.whatsapp || '').replace(/\D/g, '');
+      html += '<div class="item-lista">' +
+        '<button type="button" class="btn-del" onclick="excluirCliente(' + c.id + ')">X</button>' +
+        '<strong>' + c.nome + '</strong><br>' +
+        '<small>📍 ' + (c.endereco || 'Sem endereço') + '</small><br>' +
+        '<a href="https://wa.me' + zap + '" target="_blank" class="btn-whats">💬 Chamar no WhatsApp</a>' +
+      '</div>';
+    }
+    lista.innerHTML = html;
   }
 
   function salvarOrcamento() {
@@ -184,14 +192,16 @@
     if (!cliente_nome || !valor_total) return alert('Preencha o cliente e o valor!');
 
     const hoje = new Date();
-    hoje.setFullYear(hoje.getFullYear() + 1);
-    const proxima_revisao = hoje.toISOString().split('T')[0];
+    const ano = hoje.getFullYear() + 1;
+    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+    const dia = String(hoje.getDate()).padStart(2, '0');
+    const proxima_revisao = ano + '-' + mes + '-' + dia;
 
-    const novoOrc = { id: Date.now(), cliente_nome, descricao, valor_total, proxima_revisao };
+    const novoOrc = { id: Date.now(), cliente_nome: cliente_nome, descricao: descricao, valor_total: valor_total, proxima_revisao: proxima_revisao };
     orcamentos.unshift(novoOrc);
     localStorage.setItem('amperesys_orcamentos', JSON.stringify(orcamentos));
 
-    enviarParaNuvem('orcamento', { cliente_nome, descricao, valor_total, proxima_revisao });
+    enviarParaNuvem('orcamento', { cliente_nome: cliente_nome, descricao: descricao, valor_total: valor_total, proxima_revisao: proxima_revisao });
 
     document.getElementById('orc-cliente').value = '';
     document.getElementById('orc-desc').value = '';
@@ -200,7 +210,7 @@
   }
 
   function excluirOrcamento(id) {
-    orcamentos = orcamentos.filter(o => o.id !== id);
+    orcamentos = orcamentos.filter(function(o) { return o.id !== id; });
     localStorage.setItem('amperesys_orcamentos', JSON.stringify(orcamentos));
     renderizarOrcamentos();
   }
@@ -211,19 +221,7 @@
       lista.innerHTML = '<small style="color:#94a3b8;">Nenhum orçamento salvo ainda.</small>';
       return;
     }
-    lista.innerHTML = orcamentos.map(o => {
-      const textoZap = encodeURIComponent(`⚡ *ORÇAMENTO - AMPERESYS*\n\n*Cliente:* ${o.cliente_nome}\n*Serviços/Materiais:* ${o.descricao}\n*Valor Total:* R$ ${Number(o.valor_total).toFixed(2)}\n*Garantia / Próxima Revisão:* ${o.proxima_revisao}`);
-      return `
-        <div class="item-lista">
-          <button class="btn-del" onclick="excluirOrcamento(${o.id})">X</button>
-          <strong>${o.cliente_nome} — R$ ${Number(o.valor_total).toFixed(2)}</strong><br>
-          <small>${o.descricao || ''}</small><br>
-          <small style="color:#eab308;">🔔 Próxima revisão: ${o.proxima_revisao}</small><br>
-          <a href="https://whatsapp.com{textoZap}" target="_blank" class="btn-whats">📲 Enviar Orçamento no WhatsApp</a>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function calcularEletrica() {
+    let html = '';
+    for (let i = 0; i < orcamentos.length; i++) {
+      const o = orcamentos.slice(i, i + 1).pop();
   
