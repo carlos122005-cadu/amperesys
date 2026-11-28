@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AmpereSys - Gestão & Elétrica</title>
-  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     body { background-color: #0f172a; color: #f8fafc; margin: 0; padding: 15px; }
@@ -21,6 +20,7 @@
     input, select, textarea { width: 100%; padding: 10px; margin-top: 5px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; }
     button.action-btn { width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; background: #22c55e; color: #052e16; font-weight: bold; font-size: 16px; cursor: pointer; }
     .btn-whats { display: inline-block; margin-top: 8px; padding: 8px 12px; background: #16a34a; color: #fff; border-radius: 5px; text-decoration: none; font-size: 13px; font-weight: bold; }
+    .btn-del { float: right; background: #ef4444; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
     .resultado-box { background: #0f172a; border-left: 4px solid #eab308; padding: 12px; margin-top: 15px; border-radius: 4px; display: none; }
     .item-lista { background: #0f172a; padding: 12px; border-radius: 6px; margin-top: 10px; border: 1px solid #334155; }
     .hidden { display: none; }
@@ -58,7 +58,7 @@
 
     <div class="card">
       <h2>Orçamentos Salvos (Revisão Anual)</h2>
-      <div id="lista-orcamentos">Carregando...</div>
+      <div id="lista-orcamentos"></div>
     </div>
   </div>
 
@@ -80,7 +80,7 @@
 
     <div class="card">
       <h2>Meus Clientes</h2>
-      <div id="lista-clientes">Carregando...</div>
+      <div id="lista-clientes"></div>
     </div>
   </div>
 
@@ -105,10 +105,12 @@
 </div>
 
 <script>
-  const SUPABASE_URL = 'https://supabase.co';
+  const SUPABASE_URL = 'https://poqxfqlmrmtuzosvtwaz.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_FgDF2395X27fAcpIAtWOKQ_NaeTDIWx';
-  
-  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // Carrega dados instantaneamente da memória do aparelho
+  let clientes = JSON.parse(localStorage.getItem('amperesys_clientes')) || [];
+  let orcamentos = JSON.parse(localStorage.getItem('amperesys_orcamentos')) || [];
 
   function mudarAba(nomeAba, botao) {
     document.querySelectorAll('.aba').forEach(el => el.classList.add('hidden'));
@@ -117,32 +119,57 @@
     botao.classList.add('active');
   }
 
-  async function salvarCliente() {
+  // Envia para o Supabase em segundo plano sem travar a tela
+  async function enviarParaNuvem(tabela, dados) {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/${tabela}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify(dados)
+      });
+    } catch (e) {
+      console.log('Salvo localmente.');
+    }
+  }
+
+  function salvarCliente() {
     const nome = document.getElementById('cli-nome').value;
     const whatsapp = document.getElementById('cli-whats').value;
     const endereco = document.getElementById('cli-end').value;
     if (!nome) return alert('Digite o nome do cliente!');
 
-    const { error } = await db.from('clientes').insert([{ nome, whatsapp, endereco }]);
-    if (error) {
-      alert('Erro ao salvar: ' + error.message);
-    } else {
-      alert('Cliente cadastrado com sucesso!');
-      document.getElementById('cli-nome').value = '';
-      document.getElementById('cli-whats').value = '';
-      document.getElementById('cli-end').value = '';
-      carregarClientes();
-    }
+    const novoCliente = { id: Date.now(), nome, whatsapp, endereco };
+    clientes.unshift(novoCliente);
+    localStorage.setItem('amperesys_clientes', JSON.stringify(clientes));
+    
+    enviarParaNuvem('clientes', { nome, whatsapp, endereco });
+
+    document.getElementById('cli-nome').value = '';
+    document.getElementById('cli-whats').value = '';
+    document.getElementById('cli-end').value = '';
+    renderizarClientes();
   }
 
-  async function carregarClientes() {
-    const { data, error } = await db.from('clientes').select('*').order('id', { ascending: false });
-    const lista = document.getElementById('lista-clientes');
-    if (error) { lista.innerHTML = 'Erro: ' + error.message; return; }
-    if (!data || data.length === 0) { lista.innerHTML = 'Nenhum cliente cadastrado ainda.'; return; }
+  function excluirCliente(id) {
+    clientes = clientes.filter(c => c.id !== id);
+    localStorage.setItem('amperesys_clientes', JSON.stringify(clientes));
+    renderizarClientes();
+  }
 
-    lista.innerHTML = data.map(c => `
+  function renderizarClientes() {
+    const lista = document.getElementById('lista-clientes');
+    if (clientes.length === 0) {
+      lista.innerHTML = '<small style="color:#94a3b8;">Nenhum cliente cadastrado ainda.</small>';
+      return;
+    }
+    lista.innerHTML = clientes.map(c => `
       <div class="item-lista">
+        <button class="btn-del" onclick="excluirCliente(${c.id})">X</button>
         <strong>${c.nome}</strong><br>
         <small>📍 ${c.endereco || 'Sem endereço'}</small><br>
         <a href="https://wa.me{(c.whatsapp || '').replace(/\D/g,'')}" target="_blank" class="btn-whats">💬 Chamar no WhatsApp</a>
@@ -150,7 +177,7 @@
     `).join('');
   }
 
-  async function salvarOrcamento() {
+  function salvarOrcamento() {
     const cliente_nome = document.getElementById('orc-cliente').value;
     const descricao = document.getElementById('orc-desc').value;
     const valor_total = parseFloat(document.getElementById('orc-valor').value);
@@ -160,28 +187,35 @@
     hoje.setFullYear(hoje.getFullYear() + 1);
     const proxima_revisao = hoje.toISOString().split('T')[0];
 
-    const { error } = await db.from('orcamento').insert([{ cliente_nome, descricao, valor_total, proxima_revisao }]);
-    if (error) {
-      alert('Erro ao salvar: ' + error.message);
-    } else {
-      alert('Orçamento salvo e revisão agendada!');
-      document.getElementById('orc-cliente').value = '';
-      document.getElementById('orc-desc').value = '';
-      document.getElementById('orc-valor').value = '';
-      carregarOrcamentos();
-    }
+    const novoOrc = { id: Date.now(), cliente_nome, descricao, valor_total, proxima_revisao };
+    orcamentos.unshift(novoOrc);
+    localStorage.setItem('amperesys_orcamentos', JSON.stringify(orcamentos));
+
+    enviarParaNuvem('orcamento', { cliente_nome, descricao, valor_total, proxima_revisao });
+
+    document.getElementById('orc-cliente').value = '';
+    document.getElementById('orc-desc').value = '';
+    document.getElementById('orc-valor').value = '';
+    renderizarOrcamentos();
   }
 
-  async function carregarOrcamentos() {
-    const { data, error } = await db.from('orcamento').select('*').order('id', { ascending: false });
-    const lista = document.getElementById('lista-orcamentos');
-    if (error) { lista.innerHTML = 'Erro: ' + error.message; return; }
-    if (!data || data.length === 0) { lista.innerHTML = 'Nenhum orçamento salvo ainda.'; return; }
+  function excluirOrcamento(id) {
+    orcamentos = orcamentos.filter(o => o.id !== id);
+    localStorage.setItem('amperesys_orcamentos', JSON.stringify(orcamentos));
+    renderizarOrcamentos();
+  }
 
-    lista.innerHTML = data.map(o => {
+  function renderizarOrcamentos() {
+    const lista = document.getElementById('lista-orcamentos');
+    if (orcamentos.length === 0) {
+      lista.innerHTML = '<small style="color:#94a3b8;">Nenhum orçamento salvo ainda.</small>';
+      return;
+    }
+    lista.innerHTML = orcamentos.map(o => {
       const textoZap = encodeURIComponent(`⚡ *ORÇAMENTO - AMPERESYS*\n\n*Cliente:* ${o.cliente_nome}\n*Serviços/Materiais:* ${o.descricao}\n*Valor Total:* R$ ${Number(o.valor_total).toFixed(2)}\n*Garantia / Próxima Revisão:* ${o.proxima_revisao}`);
       return `
         <div class="item-lista">
+          <button class="btn-del" onclick="excluirOrcamento(${o.id})">X</button>
           <strong>${o.cliente_nome} — R$ ${Number(o.valor_total).toFixed(2)}</strong><br>
           <small>${o.descricao || ''}</small><br>
           <small style="color:#eab308;">🔔 Próxima revisão: ${o.proxima_revisao}</small><br>
@@ -192,24 +226,4 @@
   }
 
   function calcularEletrica() {
-    const P = parseFloat(document.getElementById('calc-potencia').value);
-    const V = parseFloat(document.getElementById('calc-tensao').value);
-    if (!P || P <= 0) return alert('Digite uma potência válida!');
-
-    const I = P / V;
-    let cabo = '1,5 mm²';
-    let disjuntor = '10A ou 16A';
-
-    if (I > 15 && I <= 21) { cabo = '2,5 mm²'; disjuntor = '20A'; }
-    else if (I > 21 && I <= 28) { cabo = '4,0 mm²'; disjuntor = '25A'; }
-    else if (I > 28 && I <= 36) { cabo = '6,0 mm²'; disjuntor = '32A'; }
-    else if (I > 36 && I <= 50) { cabo = '10,0 mm²'; disjuntor = '40A ou 50A'; }
-    else if (I > 50) { cabo = '16,0 mm² ou superior'; disjuntor = '63A+'; }
-
-    const box = document.getElementById('calc-resultado');
-    box.style.display = 'block';
-    box.innerHTML = `
-      <strong>Corrente Calculada:</strong> ${I.toFixed(2)} A<br>
-      <strong>Cabo Sugerido (Cobre):</strong> ${cabo}<br>
-      <strong>Disjuntor Sugerido:</strong> ${disjuntor}<br>
   
