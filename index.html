@@ -20,6 +20,7 @@
     label { display: block; margin-top: 12px; font-size: 14px; color: #cbd5e1; }
     input, select, textarea { width: 100%; padding: 10px; margin-top: 5px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; }
     button.action-btn { width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; background: #22c55e; color: #052e16; font-weight: bold; font-size: 16px; cursor: pointer; }
+    .btn-whats { display: inline-block; margin-top: 8px; padding: 8px 12px; background: #16a34a; color: #fff; border-radius: 5px; text-decoration: none; font-size: 13px; font-weight: bold; }
     .resultado-box { background: #0f172a; border-left: 4px solid #eab308; padding: 12px; margin-top: 15px; border-radius: 4px; display: none; }
     .item-lista { background: #0f172a; padding: 12px; border-radius: 6px; margin-top: 10px; border: 1px solid #334155; }
     .hidden { display: none; }
@@ -104,11 +105,8 @@
 </div>
 
 <script>
-  // ==========================================
-  // COLE SUAS CHAVES DO SUPABASE NAS LINHAS ABAIXO
-  // ==========================================
-  const SUPABASE_URL = 'https://poqxfqlmrmtuzosvtwaz.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_FgQFF399XI7FAcpIA1uWXQ_NAefD3Mx';
+  const SUPABASE_URL = 'https://supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_FgDF2395X27fAcpIAtWOKQ_NaeTDIWx';
   
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -129,7 +127,7 @@
     if (error) {
       alert('Erro ao salvar: ' + error.message);
     } else {
-      alert('Cliente cadastrado!');
+      alert('Cliente cadastrado com sucesso!');
       document.getElementById('cli-nome').value = '';
       document.getElementById('cli-whats').value = '';
       document.getElementById('cli-end').value = '';
@@ -140,14 +138,14 @@
   async function carregarClientes() {
     const { data, error } = await db.from('clientes').select('*').order('id', { ascending: false });
     const lista = document.getElementById('lista-clientes');
-    if (error || !data) { lista.innerHTML = 'Erro ao carregar.'; return; }
-    if (data.length === 0) { lista.innerHTML = 'Nenhum cliente cadastrado ainda.'; return; }
+    if (error) { lista.innerHTML = 'Erro: ' + error.message; return; }
+    if (!data || data.length === 0) { lista.innerHTML = 'Nenhum cliente cadastrado ainda.'; return; }
 
     lista.innerHTML = data.map(c => `
       <div class="item-lista">
         <strong>${c.nome}</strong><br>
         <small>📍 ${c.endereco || 'Sem endereço'}</small><br>
-        <a href="https://wa.me{(c.whatsapp || '').replace(/\D/g,'')}" target="_blank" style="color:#22c55e; font-size:13px; text-decoration:none;">💬 Chamar no WhatsApp</a>
+        <a href="https://wa.me{(c.whatsapp || '').replace(/\D/g,'')}" target="_blank" class="btn-whats">💬 Chamar no WhatsApp</a>
       </div>
     `).join('');
   }
@@ -166,7 +164,7 @@
     if (error) {
       alert('Erro ao salvar: ' + error.message);
     } else {
-      alert('Orçamento salvo e revisão agendada para daqui a 1 ano!');
+      alert('Orçamento salvo e revisão agendada!');
       document.getElementById('orc-cliente').value = '';
       document.getElementById('orc-desc').value = '';
       document.getElementById('orc-valor').value = '';
@@ -177,16 +175,20 @@
   async function carregarOrcamentos() {
     const { data, error } = await db.from('orcamento').select('*').order('id', { ascending: false });
     const lista = document.getElementById('lista-orcamentos');
-    if (error || !data) { lista.innerHTML = 'Erro ao carregar.'; return; }
-    if (data.length === 0) { lista.innerHTML = 'Nenhum orçamento salvo ainda.'; return; }
+    if (error) { lista.innerHTML = 'Erro: ' + error.message; return; }
+    if (!data || data.length === 0) { lista.innerHTML = 'Nenhum orçamento salvo ainda.'; return; }
 
-    lista.innerHTML = data.map(o => `
-      <div class="item-lista">
-        <strong>${o.cliente_nome} — R$ ${Number(o.valor_total).toFixed(2)}</strong><br>
-        <small>${o.descricao || ''}</small><br>
-        <small style="color:#eab308;">🔔 Próxima revisão: ${o.proxima_revisao}</small>
-      </div>
-    `).join('');
+    lista.innerHTML = data.map(o => {
+      const textoZap = encodeURIComponent(`⚡ *ORÇAMENTO - AMPERESYS*\n\n*Cliente:* ${o.cliente_nome}\n*Serviços/Materiais:* ${o.descricao}\n*Valor Total:* R$ ${Number(o.valor_total).toFixed(2)}\n*Garantia / Próxima Revisão:* ${o.proxima_revisao}`);
+      return `
+        <div class="item-lista">
+          <strong>${o.cliente_nome} — R$ ${Number(o.valor_total).toFixed(2)}</strong><br>
+          <small>${o.descricao || ''}</small><br>
+          <small style="color:#eab308;">🔔 Próxima revisão: ${o.proxima_revisao}</small><br>
+          <a href="https://whatsapp.com{textoZap}" target="_blank" class="btn-whats">📲 Enviar Orçamento no WhatsApp</a>
+        </div>
+      `;
+    }).join('');
   }
 
   function calcularEletrica() {
@@ -210,14 +212,4 @@
       <strong>Corrente Calculada:</strong> ${I.toFixed(2)} A<br>
       <strong>Cabo Sugerido (Cobre):</strong> ${cabo}<br>
       <strong>Disjuntor Sugerido:</strong> ${disjuntor}<br>
-      <small style="color:#94a3b8;">*Referência básica para circuitos resistivos. Sempre verificar queda de tensão e agrupamento.</small>
-    `;
-  }
-
-  carregarClientes();
-  carregarOrcamentos();
-</script>
-
-</body>
-  </html>
   
