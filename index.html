@@ -120,9 +120,16 @@
       body: JSON.stringify(dados)
     }).catch(function(e) {});
   }
+  function abrirZap(texto) {
+    var campo = document.createElement('textarea');
+    campo.value = texto;
+    document.body.appendChild(campo);
+    campo.select();
+    document.execCommand('copy');
+    document.body.removeChild(campo);
+    alert('Orcamento copiado! Abra o WhatsApp do cliente e toque em Colar.');
+  }
 
-      navigator.clipboard.writeText(texto);
-    alert('Orcamento copiado! Agora e so abrir o WhatsApp e colar.');
   
   }
 
